@@ -88,6 +88,21 @@ def test_kcd_multiplexor_roundtrip():
         assert set(frame.decode(b"\x10\x05")) == {"Mode", "Second"}
 
 
+def test_kcd_one_letter_ecu_names_roundtrip():
+    matrix = CanMatrix()
+    for name in ("A", "B", "Gateway"):
+        matrix.add_ecu(canmatrix.Ecu(name))
+    frame = canmatrix.Frame("Frame", arbitration_id=canmatrix.ArbitrationId(1), size=8, transmitters=["A"])
+    frame.add_signal(canmatrix.Signal("Signal", size=8, receivers=["B", "Gateway"]))
+    matrix.add_frame(frame)
+    output = io.BytesIO()
+    canmatrix.formats.dump({"Bench": matrix}, output, "kcd")
+
+    frame = canmatrix.formats.loads_flat(output.getvalue(), "kcd").frames[0]
+    assert frame.transmitters == ["A"]
+    assert frame.signals[0].receivers == ["B", "Gateway"]
+
+
 def test_kcd_fd_roundtrip():
     matrix = CanMatrix()
     matrix.add_frame(canmatrix.Frame("Fd", arbitration_id=canmatrix.ArbitrationId(1), size=64, is_fd=True))
