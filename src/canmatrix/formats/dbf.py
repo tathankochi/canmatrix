@@ -268,7 +268,8 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                 temp_str = line.strip()[6:].strip()
                 bo_list = temp_str.split(',')
                 for bo in bo_list:
-                    db.add_ecu(Ecu(bo))
+                    if bo:
+                        db.add_ecu(Ecu(bo))
 
             if line.startswith("[START_SIGNALS]"):
                 temp_str = line.strip()[15:].strip()
@@ -280,10 +281,8 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                 factor = float_factory(factor)
                 offset = float_factory(offset)
 
-                if len(temp_array) > 12:
-                    receiver = temp_array[12].split(',')
-                else:
-                    receiver = []
+                # all remaining fields are receivers, a signal without receivers has an empty one
+                receiver = [ecu.strip() for ecu in temp_array[12:] if ecu.strip()]
 
                 if multiplex == 'M':
                     multiplex = 'Multiplexor'

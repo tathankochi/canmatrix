@@ -5,6 +5,7 @@ import pytest
 
 from canmatrix._canmatrix import CanMatrix
 from canmatrix.ArbitrationId import ArbitrationId
+from canmatrix.Ecu import Ecu
 from canmatrix.Frame import Frame
 from canmatrix.Signal import Signal
 
@@ -12,6 +13,43 @@ def test_empty_matrix_export():
     db = CanMatrix()
     outdbf = io.BytesIO()
     canmatrix.formats.dump(db, outdbf, "dbf")
+
+
+def test_receivers_round_trip():
+    db = CanMatrix()
+    for name in ("Sender", "First", "Second"):
+        db.add_ecu(Ecu(name))
+    frame = Frame("testFrame", arbitration_id=ArbitrationId(0x123), size=8, transmitters=["Sender"])
+    frame.add_signal(Signal("nobody", start_bit=0, size=8))
+    frame.add_signal(Signal("one", start_bit=8, size=8, receivers=["First"]))
+    frame.add_signal(Signal("two", start_bit=16, size=8, receivers=["First", "Second"]))
+    db.add_frame(frame)
+    outdbf = io.BytesIO()
+    canmatrix.formats.dump(db, outdbf, "dbf")
+
+    db = canmatrix.formats.loads_flat(outdbf.getvalue(), "dbf")
+    frame = db.frame_by_name("testFrame")
+    assert frame.signal_by_name("nobody").receivers == []
+    assert frame.signal_by_name("one").receivers == ["First"]
+    assert frame.signal_by_name("two").receivers == ["First", "Second"]
+    assert sorted(frame.receivers) == ["First", "Second"]
+
+
+def test_signal_without_receivers_to_dbc():
+    dbf = textwrap.dedent(u'''\
+        [PROTOCOL] CAN
+        [START_MSG] testFrame,291,8,1,1,S,
+        [START_SIGNALS] sig,8,1,0,U,255,0,1,0,1,,,
+        [END_MSG]
+
+        [NODE]
+        ''').encode("iso-8859-1")
+    db = canmatrix.formats.loads_flat(dbf, "dbf")
+    assert db.ecus == []
+    outdbc = io.BytesIO()
+    canmatrix.formats.dump(db, outdbc, "dbc")
+
+    assert ' SG_ sig : 0|8@1+ (1,0) [0|255] "" Vector__XXX' in outdbc.getvalue().decode("iso-8859-1")
 
 
 def test_import_extended_frame():
