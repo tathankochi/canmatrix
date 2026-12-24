@@ -23,6 +23,32 @@ def test_parse_value_name_collumn():
 
 
 @pytest.mark.parametrize("extension", ["xls", "xlsx"])
+def test_signal_range_roundtrip(tmp_path, extension):
+    db = canmatrix.CanMatrix()
+    frame = canmatrix.Frame("Frame", arbitration_id=0x100, size=8)
+    frame.add_signal(canmatrix.Signal("Speed", start_bit=0, size=16, is_signed=False, factor="0.5", max="250", unit="km/h"))
+    frame.add_signal(canmatrix.Signal("Gear", start_bit=16, size=8, is_signed=False, min="1", max="6"))
+    db.add_frame(frame)
+    path = str(tmp_path / ("range." + extension))
+    canmatrix.formats.dumpp({"": db}, path)
+
+    frame = canmatrix.formats.loadp_flat(path).frames[0]
+    assert [(signal.min, signal.max) for signal in frame.signals] == [(0, 250), (1, 6)]
+
+
+def test_xls_range_in_additional_columns(tmp_path):
+    db = canmatrix.CanMatrix()
+    frame = canmatrix.Frame("Frame", arbitration_id=0x100, size=8)
+    frame.add_signal(canmatrix.Signal("Counter", size=32, is_signed=False, min="0", max="4294967294"))
+    db.add_frame(frame)
+    path = str(tmp_path / "range.xls")
+    canmatrix.formats.dumpp({"": db}, path, additionalSignalAttributes="min,max")
+
+    signal = canmatrix.formats.loadp_flat(path).frames[0].signals[0]
+    assert (signal.min, signal.max) == (0, 4294967294)
+
+
+@pytest.mark.parametrize("extension", ["xls", "xlsx"])
 def test_signal_comments_starting_with_mode(tmp_path, extension):
     signals = [
         ("Page", "Multiplexor", "Selects the page"),

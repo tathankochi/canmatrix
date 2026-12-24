@@ -556,10 +556,12 @@ def load(file, **options):
                 new_signal.factor = 1
 
         (mini, maxi, offset, value_table) = parse_value_name_column(value_name, value, new_signal.size, float_factory)
-        if new_signal.min is None:
-            new_signal.min = mini
-        if new_signal.max is None:
-            new_signal.max = maxi
+        if ".." in value_name:
+            # replaces the calculated range, but not one from the additional columns
+            if "signal.min" not in additional_inputs.values():
+                new_signal.min = mini
+            if "signal.max" not in additional_inputs.values():
+                new_signal.max = maxi
         if new_signal.offset is None:
             new_signal.offset = offset
         if value_table is not None:
